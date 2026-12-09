@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LoopVLN Run Viewer</title>
+<style>
+:root{
+  --bg:#f5f6f8;--panel:#ffffff;--panel-2:#fafbfc;--ink:#1d2127;--ink-2:#3b424c;--muted:#6b7280;--line:#e3e6ea;--line-2:#eef0f3;
+  --s2:#6d28d9;--s2-ink:#5b21b6;--s2-bg:#f4f0ff;--s2-soft:#d9ccfb;
+  --s1:#0f766e;--s1-ink:#115e59;--s1-bg:#e8f7f4;--s1-soft:#8fdccf;--s1-alt:#3aa597;
+  --hn:#b45309;--hn-ink:#92400e;--hn-bg:#fdf5e6;--hn-soft:#f6c26b;--hn-strong:#c2410c;
+  --gt:#15803d;--goal:#dc2626;--ok:#15803d;--ok-bg:#e8f5ec;--bad:#b91c1c;--bad-bg:#fdecec;
+  --map-void:#e9ecf0;--map-free:#ffffff;--cam-bg:#0f1115;--focus:#2563eb;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111418;--panel:#181c21;--panel-2:#1d2228;--ink:#e6e8eb;--ink-2:#c9ced5;--muted:#9097a1;--line:#2b3139;--line-2:#232930;
+  --s2:#a78bfa;--s2-ink:#c4b5fd;--s2-bg:#231b3a;--s2-soft:#4c3a86;
+  --s1:#2dd4bf;--s1-ink:#5eead4;--s1-bg:#10302c;--s1-soft:#1f6f65;--s1-alt:#2a9d8f;
+  --hn:#f59e0b;--hn-ink:#fbbf24;--hn-bg:#33260f;--hn-soft:#8a5a12;--hn-strong:#fb923c;
+  --gt:#4ade80;--goal:#f87171;--ok:#4ade80;--ok-bg:#12291b;--bad:#f87171;--bad-bg:#341617;
+  --map-void:#1b2026;--map-free:#3a414a;--cam-bg:#000;--focus:#60a5fa;color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#111418;--panel:#181c21;--panel-2:#1d2228;--ink:#e6e8eb;--ink-2:#c9ced5;--muted:#9097a1;--line:#2b3139;--line-2:#232930;
+  --s2:#a78bfa;--s2-ink:#c4b5fd;--s2-bg:#231b3a;--s2-soft:#4c3a86;
+  --s1:#2dd4bf;--s1-ink:#5eead4;--s1-bg:#10302c;--s1-soft:#1f6f65;--s1-alt:#2a9d8f;
+  --hn:#f59e0b;--hn-ink:#fbbf24;--hn-bg:#33260f;--hn-soft:#8a5a12;--hn-strong:#fb923c;
+  --gt:#4ade80;--goal:#f87171;--ok:#4ade80;--ok-bg:#12291b;--bad:#f87171;--bad-bg:#341617;
+  --map-void:#1b2026;--map-free:#3a414a;--cam-bg:#000;--focus:#60a5fa;color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{display:flex;flex-direction:column;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+/* header */
+.top{display:grid;grid-template-columns:auto 1fr auto;gap:6px 18px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font-weight:650;font-size:15px;white-space:nowrap}
+.runline{color:var(--muted);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpis{display:flex;gap:14px;justify-self:end}
+.kpi{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
+.kpi b{font-size:16px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:11px;color:var(--muted)}
+.arch{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.comp{display:inline-flex;gap:6px;align-items:center;border-radius:6px;padding:3px 8px;font-size:12px;border:1px solid transparent}
+.comp b{font-weight:650}
+.comp.s2{background:var(--s2-bg);color:var(--s2-ink);border-color:var(--s2-soft)}
+.comp.s1{background:var(--s1-bg);color:var(--s1-ink);border-color:var(--s1-soft)}
+.comp.hn{background:var(--hn-bg);color:var(--hn-ink);border-color:var(--hn-soft)}
+.arrow{color:var(--muted)}
+.flag{font-size:11px;padding:0 5px;border-radius:4px;background:var(--panel);border:1px solid var(--hn-soft);color:var(--hn-ink)}
+.flag.off{opacity:.45;text-decoration:line-through}
+.themebtn{border:1px solid var(--line);background:var(--panel-2);border-radius:6px;padding:2px 8px;cursor:pointer;margin-left:auto}
+/* shell */
+.top{flex:none}
+.shell{flex:1;min-height:0;display:grid;grid-template-columns:290px minmax(0,1fr)}
+aside{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.filters{padding:10px;display:grid;gap:6px;border-bottom:1px solid var(--line)}
+.filters input,.filters select{width:100%;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--panel-2);padding:4px 0;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:var(--panel)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.count{font-size:11px;color:var(--muted)}
+#eplist{list-style:none;margin:0;padding:0;overflow:auto;flex:1}
+.ep{padding:7px 10px;border-bottom:1px solid var(--line-2);cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center}
+.ep:hover{background:var(--panel-2)}
+.ep.on{background:var(--s2-bg);box-shadow:inset 3px 0 0 var(--s2)}
+.dot{width:9px;height:9px;border-radius:50%}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.na{background:var(--muted)}
+.ep .id{font-family:var(--mono);font-weight:600}
+.ep .meta{font-size:11px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.ep .ins{grid-column:2/-1;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ep .tags{grid-column:2/-1;display:flex;gap:3px;flex-wrap:wrap}
+.tag{font-size:10px;line-height:15px;padding:0 4px;border-radius:3px;background:var(--hn-bg);color:var(--hn-ink);border:1px solid var(--hn-soft)}
+.tag.strong{background:var(--hn-strong);color:#fff;border-color:var(--hn-strong)}
+/* main */
+main{padding:12px 16px 40px;min-width:0;min-height:0;overflow:auto;display:grid;gap:12px;align-content:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.ephead{padding:10px 14px;display:grid;gap:6px}
+.ephead .l1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ephead h1{font-size:17px;margin:0;font-family:var(--mono)}
+.chip{font-size:12px;padding:1px 7px;border-radius:99px;background:var(--panel-2);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.chip.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent;font-weight:600}
+.chip.bad{background:var(--bad-bg);color:var(--bad);border-color:transparent;font-weight:600}
+.chip.s2{background:var(--s2-bg);color:var(--s2-ink);border-color:var(--s2-soft)}
+.chip.s1{background:var(--s1-bg);color:var(--s1-ink);border-color:var(--s1-soft)}
+.chip.hn{background:var(--hn-bg);color:var(--hn-ink);border-color:var(--hn-soft)}
+.ins-en{font-size:14px}
+.ins-zh{font-size:13px;color:var(--ink-2)}
+.contract{font-size:12px;color:var(--muted)}
+.contract b{color:var(--ink-2);font-weight:600}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.cam{position:relative;background:var(--cam-bg);border-radius:8px;overflow:hidden;aspect-ratio:4/3}
+.cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.badge{position:absolute;font-size:12px;padding:3px 8px;border-radius:5px;color:#fff;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.badge.s2{background:var(--s2)}.badge.s1{background:var(--s1)}.badge.hn{background:var(--hn)}.badge.end{background:#374151}
+:root[data-theme="dark"] .badge.s2,:root[data-theme="dark"] .badge.s1,:root[data-theme="dark"] .badge.hn{color:#111}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .badge.s2,:root:not([data-theme="light"]) .badge.s1,:root:not([data-theme="light"]) .badge.hn{color:#111}}
+#camOwner{left:10px;top:10px}
+#camS2{left:10px;top:40px}
+#camStep{right:10px;top:10px;background:rgba(0,0,0,.6);font-family:var(--mono);font-weight:500}
+#camFoot{left:0;right:0;bottom:0;border-radius:0;background:linear-gradient(transparent,rgba(0,0,0,.75));box-shadow:none;font-weight:500;padding:18px 10px 8px;display:flex;justify-content:space-between;gap:10px}
+#camNote{left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.65);font-weight:500;text-align:center;max-width:80%}
+.mapbox{position:relative;border-radius:8px;overflow:hidden;background:var(--map-void);border:1px solid var(--line)}
+#map{display:block;width:100%;height:100%;cursor:grab}
+.maptools{position:absolute;right:8px;top:8px;display:flex;gap:4px}
+.maptools button,.maptools label{font-size:11px;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:2px 7px;cursor:pointer;display:flex;gap:4px;align-items:center}
+.legend{position:absolute;left:8px;bottom:8px;right:8px;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);padding:4px 8px;border-radius:6px}
+.legend i{display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:4px;border-radius:2px}
+.legend i.c{width:10px;height:10px;border-radius:50%}
+/* transport */
+.transport{display:flex;gap:6px;align-items:center;padding:8px 12px;flex-wrap:wrap}
+.transport button{border:1px solid var(--line);background:var(--panel-2);border-radius:6px;padding:3px 9px;cursor:pointer;min-width:34px}
+.transport button:hover{border-color:var(--muted)}
+.transport button.primary{background:var(--ink);color:var(--panel);border-color:var(--ink);min-width:64px}
+.transport input[type=range]{flex:1;min-width:160px;accent-color:var(--s2)}
+.transport select{border:1px solid var(--line);background:var(--panel-2);border-radius:6px;padding:2px 4px}
+.transport .pos{font-family:var(--mono);min-width:92px;text-align:right}
+.transport label{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--muted)}
+.kbd{font-size:11px;color:var(--muted)}
+/* timeline */
+.tl{padding:8px 10px 4px}
+.tl svg{display:block;width:100%;user-select:none;cursor:crosshair}
+.tl text{font-size:11px;fill:var(--muted)}
+.tl .lane-label{font-size:11.5px;font-weight:600}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--panel);padding:5px 8px;border-radius:6px;font-size:12px;max-width:380px;z-index:20;display:none;line-height:1.4}
+/* cards */
+.cards{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.9fr) minmax(0,1fr);gap:12px;align-items:start}
+.card{border-top:3px solid var(--line)}
+.card.s2{border-top-color:var(--s2)}.card.s1{border-top-color:var(--s1)}.card.hn{border-top-color:var(--hn)}
+.card h2{margin:0;font-size:13px;padding:9px 12px 7px;display:flex;gap:8px;align-items:baseline;border-bottom:1px solid var(--line-2);flex-wrap:wrap}
+.card.s2 h2 .who{color:var(--s2-ink)}.card.s1 h2 .who{color:var(--s1-ink)}.card.hn h2 .who{color:var(--hn-ink)}
+.card h2 .sub{font-weight:400;color:var(--muted);font-size:12px}
+.card .body{padding:10px 12px;display:grid;gap:9px}
+.k{font-size:11px;color:var(--muted);text-transform:none;margin-bottom:2px}
+.act{display:inline-block;font-weight:700;font-family:var(--mono);padding:1px 8px;border-radius:5px;background:var(--s2);color:#fff}
+:root[data-theme="dark"] .act{color:#111}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .act{color:#111}}
+.quote{border-left:3px solid var(--s2-soft);background:var(--s2-bg);padding:6px 9px;border-radius:0 6px 6px 0}
+.quote.s1q{border-left-color:var(--s1-soft);background:var(--s1-bg)}
+ul.ev{margin:0;padding-left:16px}
+.now{outline:2px solid var(--s2);outline-offset:2px;border-radius:4px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+.thumb{position:relative;border-radius:5px;overflow:hidden;background:#000;cursor:zoom-in;border:2px solid transparent}
+.thumb.sel{border-color:var(--s2)}
+.thumb.s1sel{border-color:var(--s1)}
+.thumb img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.thumb.wide img{object-fit:contain}
+.thumb .cap{position:absolute;left:0;right:0;bottom:0;font-size:10px;color:#fff;background:rgba(0,0,0,.6);padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px var(--s2),0 0 6px rgba(0,0,0,.6);background:var(--s2)}
+.mk.s1{box-shadow:0 0 0 2px var(--s1),0 0 6px rgba(0,0,0,.6);background:var(--s1)}
+.mk.alt{background:transparent;box-shadow:0 0 0 2px var(--s2-soft),0 0 6px rgba(0,0,0,.6)}
+.mk b{position:absolute;left:12px;top:-9px;font-size:10px;color:#fff;background:var(--s2);padding:0 3px;border-radius:3px;white-space:nowrap}
+.mk.s1 b{background:var(--s1)}
+.big .mk{width:20px;height:20px;margin:-10px 0 0 -10px}
+.big .mk b{font-size:13px;left:18px;top:-12px}
+.tokens{display:flex;gap:4px;flex-wrap:wrap}
+.tok{font-family:var(--mono);font-size:12px;padding:1px 7px;border-radius:4px;background:var(--s1-bg);color:var(--s1-ink);border:1px solid var(--s1-soft)}
+.tok.cur{background:var(--s1);color:#fff;border-color:var(--s1)}
+.tok.done{opacity:.55}
+.tok.term{background:var(--panel-2);color:var(--ink-2);border-color:var(--line)}
+:root[data-theme="dark"] .tok.cur{color:#111}
+.calls{display:grid;gap:2px;max-height:180px;overflow:auto;font-size:12px}
+.callrow{display:grid;grid-template-columns:62px 1fr;gap:6px;padding:2px 4px;border-radius:4px;cursor:pointer}
+.callrow:hover{background:var(--panel-2)}
+.callrow.on{background:var(--s1-bg)}
+.callrow .mono{font-size:11.5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.idle{padding:10px;border:1px dashed var(--line);border-radius:6px;color:var(--muted)}
+.idle b{color:var(--ink-2)}
+.rc{font-family:var(--mono);font-size:11.5px;line-height:1.45;background:var(--panel-2);border:1px solid var(--line-2);border-radius:6px;padding:7px 9px;max-height:330px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.rc .l{display:block;padding:1px 3px;border-radius:3px}
+.rc .fb{background:var(--hn-bg);color:var(--hn-ink);border-left:3px solid var(--hn);font-weight:600}
+.rc .route{color:var(--ink)}
+.rc .hd{font-weight:700;color:var(--hn-ink)}
+.rc .open{background:var(--s2-bg);color:var(--s2-ink)}
+.rc .ab{background:var(--bad-bg);color:var(--bad)}
+.rc .here{font-weight:700;color:var(--ink)}
+.rc .bt{background:var(--hn-bg)}
+.rc .s1r{background:var(--s1-bg);color:var(--s1-ink)}
+.rc .dim{color:var(--muted)}
+.rc .boiler{display:none}.rc.all .boiler{display:block}
+.hlog{display:grid;gap:3px;max-height:300px;overflow:auto}
+.hrow{display:grid;grid-template-columns:70px 1fr;gap:6px;font-size:12px;padding:3px 5px;border-radius:5px;cursor:pointer;border-left:3px solid transparent}
+.hrow:hover{background:var(--panel-2)}
+.hrow.future{opacity:.45}
+.hrow.active{background:var(--hn-bg);border-left-color:var(--hn)}
+.hrow.s1ev{border-left-color:transparent}
+.hrow.s1ev .t{color:var(--s1-ink)}
+.hrow .t{font-weight:600}
+.hrow .x{color:var(--muted)}
+.hrow .stp{font-family:var(--mono);color:var(--muted);font-size:11px}
+.cur-hn{padding:8px 10px;border-radius:6px;background:var(--hn-bg);color:var(--hn-ink)}
+.cur-hn.quiet{background:var(--panel-2);color:var(--ink-2)}
+.sumchips{display:flex;gap:4px;flex-wrap:wrap}
+.linkbtn{border:1px solid var(--line);background:var(--panel-2);border-radius:5px;padding:1px 8px;cursor:pointer;font-size:12px}
+details summary{cursor:pointer;color:var(--ink-2);font-size:12px}
+.readings{display:grid;gap:4px}
+.reading{display:grid;grid-template-columns:30px 1fr;gap:6px;font-size:12px;padding:4px 6px;border-radius:5px;background:var(--s2-bg)}
+.reading b{color:var(--s2-ink)}
+.reading.abandoned{background:var(--panel-2);color:var(--muted);text-decoration:line-through}
+/* overlays */
+#lb,#modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;z-index:30;align-items:center;justify-content:center;padding:24px}
+#lb .inner{position:relative;max-width:min(1100px,95vw)}
+#lb img{display:block;max-width:100%;max-height:82vh;border-radius:6px}
+#lb .lbcap{color:#fff;margin-top:8px;font-size:13px}
+#modal .inner{background:var(--panel);border-radius:10px;width:min(1100px,95vw);max-height:90vh;display:flex;flex-direction:column}
+#modal header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+#modal .content{overflow:auto;padding:12px 14px}
+#modal pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:12px;background:var(--panel-2);padding:10px;border-radius:6px}
+.close{border:1px solid var(--line);background:var(--panel-2);border-radius:6px;padding:2px 10px;cursor:pointer}
+@media (max-width:1280px){.cards{grid-template-columns:1fr 1fr}.cards .card.hn{grid-column:1/-1}}
+@media (max-width:1000px){body{overflow:auto;height:auto}.shell{display:block}main{overflow:visible}aside{max-height:46vh}.stage{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.kpis{display:none}.top{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">LoopVLN · Run Viewer</div>
+  <div class="runline" id="runline">Loading…</div>
+  <div class="kpis" id="kpis"></div>
+  <div class="arch" id="arch"></div>
+</header>
+<div class="shell">
+  <aside>
+    <div class="filters">
+      <input id="q" placeholder="Search episode ID or instruction…" autocomplete="off">
+      <div class="seg" id="seg"><button data-v="all" class="on">All</button><button data-v="ok">Success</button><button data-v="bad">Failure</button></div>
+      <div class="row2">
+        <select id="mech" title="Filter by harness mechanism">
+          <option value="">All mechanisms</option>
+          <option value="opening_switch">Return to start, switch opening reading</option>
+          <option value="opening_doubt">OPENING CHECK notice</option>
+          <option value="backtrack">BACKTRACK</option>
+          <option value="interrupt">Harness interrupts S1</option>
+          <option value="climb">CLIMB (stairs)</option>
+          <option value="cache_hit">SURVEY cache hit</option>
+          <option value="frontier">FRONTIER move</option>
+          <option value="stall">Stall breaker</option>
+          <option value="budget_stop">500-step limit</option>
+          <option value="none">No mechanism triggered</option>
+        </select>
+        <select id="sort" title="Sort">
+          <option value="id">By ID</option>
+          <option value="ne">By NE (high → low)</option>
+          <option value="steps">By steps (most first)</option>
+          <option value="s2">By S2 calls (most first)</option>
+        </select>
+      </div>
+      <div class="count" id="count"></div>
+    </div>
+    <ul id="eplist"></ul>
+  </aside>
+  <main>
+    <section class="panel ephead" id="ephead"><span class="muted">Select an episode on the left.</span></section>
+    <section class="stage">
+      <div class="cam" id="cam">
+        <img id="camImg" alt="Current first-person RGB view">
+        <div class="badge" id="camOwner" hidden></div>
+        <div class="badge s2" id="camS2" hidden></div>
+        <div class="badge" id="camStep"></div>
+        <div class="badge" id="camNote" hidden></div>
+        <div class="badge" id="camFoot"><span id="camAct"></span><span id="camDist"></span></div>
+      </div>
+      <div class="mapbox" id="mapbox">
+        <canvas id="map" aria-label="Top-down map: trajectory colored by executor"></canvas>
+        <div class="maptools">
+          <label><input type="checkbox" id="showFuture" checked>Full trajectory</label>
+          <button id="fit" title="Fit view (or double-click the map)">Fit</button>
+        </div>
+        <div class="legend">
+          <span><i style="background:var(--s1)"></i>S1 executes sub-instruction</span>
+          <span><i style="background:var(--hn-strong)"></i>Harness backtrack/climb</span>
+          <span><i class="c" style="background:var(--s2)"></i>S2 decision</span>
+          <span><i style="background:var(--s2);height:2px"></i>Opening readings O1/O2</span>
+          <span><i style="background:var(--gt)"></i>Reference path</span>
+          <span><i class="c" style="border:2px dashed var(--goal);background:transparent"></i>Goal 3 m</span>
+        </div>
+      </div>
+    </section>
+    <section class="panel transport">
+      <button id="bStart" title="Go to start (Home)">|◀</button>
+      <button id="bPrevD" title="Previous S2 decision ([)">◀ S2</button>
+      <button id="bPrev" title="Previous step (←)">◀</button>
+      <button id="bPlay" class="primary" title="Play/pause (Space)">▶ Play</button>
+      <button id="bNext" title="Next step (→)">▶</button>
+      <button id="bNextD" title="Next S2 decision (])">S2 ▶</button>
+      <button id="bEnd" title="Go to end (End)">▶|</button>
+      <input type="range" id="slider" min="0" max="0" value="0" aria-label="Environment step">
+      <span class="pos" id="pos">0 / 0</span>
+      <select id="fps" title="Playback speed"><option value="3">3 steps/s</option><option value="6" selected>6 steps/s</option><option value="12">12 steps/s</option><option value="25">25 steps/s</option></select>
+      <label><input type="checkbox" id="pauseS2" checked>Pause at S2 decisions</label>
+      <span class="kbd">←/→ step · [ ] jump to S2 decision · ↑/↓ change episode</span>
+    </section>
+    <section class="panel tl"><svg id="tl" height="168"></svg></section>
+    <section class="cards">
+      <div class="panel card s2" id="cardS2"></div>
+      <div class="panel card s1" id="cardS1"></div>
+      <div class="panel card hn" id="cardHN"></div>
+    </section>
+  </main>
+</div>
+<div id="tip"></div>
+<div id="lb"><div class="inner big" id="lbInner"></div></div>
+<div id="modal"><div class="inner"><header><b id="mTitle"></b><button class="close" id="mClose">Close (Esc)</button></header><div class="content" id="mBody"></div></div></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=2)=>v===null||v===undefined||Number.isNaN(+v)?'—':(+v).toFixed(d);
+const pad4=n=>String(n).padStart(4,'0');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+async function get(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(u+': '+r.status+' '+(await r.text()).slice(0,200));return r.json()}
+
+const S={run:null,list:[],filtered:[],filter:{q:'',res:'all',mech:'',sort:'id'},trace:null,geo:null,base:null,replay:'',k:0,N:0,
+  playing:false,timer:null,hold:0,img:new Map(),view:null,mapImg:null,gov:[],decAt:new Map(),pos:null,tl:null};
+
+/* ---------- labels ---------- */
+const KIND={
+  bootstrap:{who:'hn',label:'Harness · initial 360° scan'},
+  survey:{who:'hn',label:'Harness · SURVEY scan for S2'},
+  s1:{who:'s1',label:'S1 · executes S2 sub-instruction'},
+  s1_approach:{who:'s1',label:'S1 · ARRIVE final approach'},
+  backtrack:{who:'hn',label:'Harness · BACKTRACK'},
+  climb:{who:'hn',label:'Harness · CLIMB'},
+  frontier:{who:'hn',label:'Harness · FRONTIER move'},
+  stall:{who:'hn',label:'Harness · stall breaker: turn left 90°'},
+  stop:{who:'end',label:'STOP'},
+  other:{who:'end',label:'Other'},
+};
+const ACT_TXT={STEP_FORWARD:'forward 0.25 m',TURN_LEFT:'turn left 30°',TURN_RIGHT:'turn right 30°',SCAN_PANORAMA:'scan turn 30°',STOP:'stop'};
+const pl=(n,one,many=one+'s')=>`${n} ${n===1?one:many}`;
+const S2_SHORT={ADVANCE:'ADV',SURVEY:'SUR',BACKTRACK:'BT',ARRIVE:'ARR',CLIMB:'CLB',FRONTIER:'FRT'};
+const REASON_TXT={done:'S1 reported DONE',budget:'Sub-task step budget reached',abandoned:'Harness interrupt: entered an abandoned branch',loop:'Harness interrupt: returned to an earlier place',step_cap:'500-step limit reached',no_motion:'No displacement when moving forward (stuck)',collisions:'Repeated collisions',lost:'S1 reported LOST',s1_error:'S1 call error',environment_done:'Environment ended'};
+function hnText(h){
+  const p=h.payload||{};
+  switch(h.type){
+    case 'bootstrap_scan':return['Initial 360° panoramic scan','Turns in place 12 × 30°; the four directional views go to the first S2 decision'];
+    case 'survey_scan':return['SURVEY scan (requested by S2)','Turns once in place; four directional views + memory panorama go to the next S2 decision'];
+    case 'opening_readings':return['Opening readings recorded',`The first S2 decision lists ${p.listed??(p.readings||[]).length} opening readings; the harness records each heading and adds them to the route card as START:O2/O3 backtrack targets`];
+    case 'execution_report':return['S1 sub-task ended → report to S2',`${REASON_TXT[p.reason]||p.reason}; travelled ${fmt(p.travelled_m,1)} m / ${pl(p.steps,'step')} / ${pl(p.s1_calls,'S1 call')}`];
+    case 'route_interrupt':return p.reason==='loop'?['Harness interrupts S1: returned to an earlier place',`Back at P${p.pid} (first visited at step ${p.previous_step}); ${fmt(p.walked_since_m,1)} m walked since`]:['Harness interrupts S1: entered an abandoned branch',`Entered P${p.pid} on an abandoned branch (the branch left from P${p.branch_from})`];
+    case 'opening_doubt':return['OPENING CHECK notice to S2',p.why==='stuck'?`The current instruction step has not advanced for ${p.same_step_decisions} decisions (${p.walked_m} m walked under ${p.reading}); notice only, S2 decides whether to return to the start`:`${p.walked_m} m walked since leaving the start under ${p.reading}; notice only, S2 decides`];
+    case 'backtrack':return[`BACKTRACK → ${p.kind}`,`Returned along the walked route: ${p.reached?'reached':'not reached'}, ${fmt(p.moved_m,1)} m, ${p.steps} steps, ${p.segments} segments`];
+    case 'opening_switch':{const sw=p.switch||{};return[`Back to start: opening reading ${sw.from||'O1'} → ${p.reading}`,`Drove ${fmt(p.moved_m,1)} m back to the start and turned to the ${p.reading} heading; ${sw.abandoned_places??'?'} places of the old reading marked as an abandoned branch (eval distance ${fmt(p.eval_distance_before,1)} → ${fmt(p.eval_distance_after,1)} m)`]}
+    case 'survey_cache_hit':return['SURVEY cache hit',`${p.scan_id} was taken within ${fmt(p.distance_m,2)} m; no new scan (saves steps)`];
+    case 'stair_climb':return['CLIMB',`${p.steps} steps, ${p.turns} turns, ${fmt(p.moved_m,1)} m (${p.reason==='max_steps'?'step limit reached':p.reason==='blocked'?'blocked':p.reason})`];
+    case 'frontier_move':return['FRONTIER fallback move (harness)',`Turned to the most open view ${p.view_id||'?'}, then walked toward a floor point: ${p.reason==='moved'?'moved '+fmt(p.moved_m,1)+' m':p.reason==='no_floor_point'?'no walkable floor point, did not move':p.reason}`];
+    case 'stall_break':return[`Stall breaker: ${p.action==='turn'?'turn left 90°':p.action==='stop'?'stop in place':p.action}`,`Several consecutive S2 decisions did not move the robot (break #${p.escape}); the harness forces a change of state`];
+    case 'arrive_approach':return['S1 final approach after ARRIVE',`S1 walked toward the S2-selected pixel: ${p.steps} steps, ${fmt(p.travelled,1)} m (${p.calls} calls, ${p.reason==='done'?'S1 done':'budget reached'})`];
+    case 'arrive':return['ARRIVE: robot stops','Only S2 can decide to stop; ARRIVE ends the episode immediately'];
+    case 'budget_stop':return p.reason==='stalled'?['Stall breaker: stop in place','Still no motion after several forced turns; the harness ends the episode in place']:[p.reason==='decision_cap'?'S2 decision limit reached, stop in place':'500-step limit reached, stop in place','The harness ends the episode in place'];
+    case 's2_retry':return['S2 retry',`The first answer ${p.first_action} could not be executed; S2 is asked to decide again`];
+    case 'execution_failure':return[`Execution failed: ${p.action}`,String((p.metadata||{}).reason||p.termination||'')];
+    default:return[h.title||h.type,h.text||''];
+  }
+}
+const HN_SPAN={bootstrap_scan:1,survey_scan:1,backtrack:1,opening_switch:1,stair_climb:1,frontier_move:1,stall_break:1};
+const HN_LANE_SKIP={execution_report:1,arrive_approach:1};
+
+/* ---------- run & list ---------- */
+async function loadRun(){
+  try{S.run=await get('/api/run')}catch(e){$('runline').textContent='Failed to load: '+e;return}
+  const r=S.run,c=r.config||{},h=c.harness||{},m=r.metrics||{};
+  $('runline').innerHTML=`<span class="mono">${esc(r.run_id)}</span> · ${esc(r.dataset||'')} · ${esc(c.split||'')} · ${esc(r.status||'')} · replay ${r.replay==='enabled'?'Habitat on':'off'}`;
+  const k=(v,l,d=3)=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
+  $('kpis').innerHTML=k(fmt(m.SR,3),'SR')+k(fmt(m.SPL,3),'SPL')+k(fmt(m.OSR,2),'OSR')+k(fmt(m.NE,2),'NE (m)')+k(fmt(m.s2_calls,2),'S2 calls/ep')+k(fmt(m.s1_calls,1),'S1 calls/ep')+k(fmt(m.steps,0),'steps/ep')+k(`${m.completed}/${m.count}`,'completed');
+  const flag=(on,t)=>`<span class="flag${on?'':' off'}">${esc(t)}</span>`;
+  $('arch').innerHTML=
+    `<span class="comp s2"><b>System 2</b> outer-loop reasoning · <span class="mono">${esc(c.s2_model)}</span></span><span class="arrow">⇄</span>`+
+    `<span class="comp hn"><b>Harness</b> ${flag(true,'route memory')}${flag(true,'opening readings')}${flag(h.climb,'climb')}</span><span class="arrow">⇄</span>`+
+    `<span class="comp s1"><b>System 1</b> inner-loop execution · <span class="mono">${esc(c.s1_model)}</span></span>`+
+    `<button class="themebtn" id="theme" title="Toggle light/dark">◐</button>`;
+  $('theme').onclick=()=>{const d=document.documentElement,cur=d.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');d.dataset.theme=cur==='dark'?'light':'dark';try{localStorage.setItem('hv-theme',d.dataset.theme)}catch(e){}drawMap();buildTimeline();};
+  S.list=r.episodes||[];applyFilter();
+  const h0=parseHash();
+  const first=h0.ep&&S.list.some(e=>e.episode_id===h0.ep)?h0.ep:(S.filtered[0]||{}).episode_id;
+  if(first)openEpisode(first,h0.k);
+}
+function mechTags(e){
+  const m=e.mechanisms||{},t=[];
+  if(m.opening_switch)t.push(['opening×'+m.opening_switch,1]);
+  if(m.opening_doubt)t.push(['CHECK×'+m.opening_doubt,0]);
+  if(m.backtrack-(m.opening_switch||0)>0)t.push(['backtrack×'+(m.backtrack-(m.opening_switch||0)),0]);
+  if(m.interrupt)t.push(['interrupt×'+m.interrupt,0]);
+  if(m.climb)t.push(['climb×'+m.climb,0]);
+  if(m.cache_hit)t.push(['cache×'+m.cache_hit,0]);
+  if(m.frontier)t.push(['frontier×'+m.frontier,0]);
+  if(m.stall)t.push(['stall×'+m.stall,1]);
+  if(m.budget_stop)t.push(['500 steps',1]);
+  return t;
+}
+function applyFilter(){
+  const f=S.filter,q=f.q.trim().toLowerCase();
+  let L=S.list.filter(e=>{
+    if(f.res==='ok'&&e.success!==1)return false;
+    if(f.res==='bad'&&e.success!==0)return false;
+    if(f.mech==='none'){if(Object.entries(e.mechanisms||{}).some(([k,v])=>v>0&&k!=='cache_hit'))return false}
+    else if(f.mech&&!((e.mechanisms||{})[f.mech]>0))return false;
+    if(q&&!(String(e.episode_id).includes(q)||String(e.instruction||'').toLowerCase().includes(q)||String(e.instruction_zh||'').includes(q)))return false;
+    return true});
+  const by={id:(a,b)=>(+a.episode_id)-(+b.episode_id),ne:(a,b)=>(b.ne??-1)-(a.ne??-1),steps:(a,b)=>(b.steps??0)-(a.steps??0),s2:(a,b)=>(b.s2_calls??0)-(a.s2_calls??0)};
+  L.sort(by[f.sort]||by.id);S.filtered=L;
+  const ok=L.filter(e=>e.success===1).length;
+  $('count').textContent=`${L.length} episodes · ${ok} successful · SR ${L.length?(ok/L.length).toFixed(3):'—'}`;
+  $('eplist').innerHTML=L.map(e=>`<li class="ep${S.trace&&S.trace.episode_id===e.episode_id?' on':''}" data-id="${esc(e.episode_id)}">
+    <span class="dot ${e.success===1?'ok':e.success===0?'bad':'na'}" title="${e.success===1?'success':e.success===0?'failure':'incomplete'}"></span>
+    <span class="id">${esc(e.episode_id)}</span><span class="meta">NE ${fmt(e.ne,1)} · ${e.steps??'—'} steps · S2 ${e.s2_calls}</span>
+    <span class="ins" title="${esc(e.instruction)}">${esc(e.instruction_zh||e.instruction)}</span>
+    ${mechTags(e).length?`<span class="tags">${mechTags(e).map(([t,s])=>`<span class="tag${s?' strong':''}">${esc(t)}</span>`).join('')}</span>`:''}</li>`).join('');
+  document.querySelectorAll('.ep').forEach(li=>li.onclick=()=>openEpisode(li.dataset.id));
+}
+$('q').oninput=e=>{S.filter.q=e.target.value;applyFilter()};
+$('mech').onchange=e=>{S.filter.mech=e.target.value;applyFilter()};
+$('sort').onchange=e=>{S.filter.sort=e.target.value;applyFilter()};
+document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));S.filter.res=b.dataset.v;applyFilter()});
+
+/* ---------- episode ---------- */
+function parseHash(){const o={};location.hash.replace(/^#/,'').split('&').forEach(kv=>{const[a,b]=kv.split('=');if(a)o[a]=decodeURIComponent(b||'')});return{ep:o.ep,k:o.k!==undefined&&o.k!==''?+o.k:undefined}}
+let hashTimer=null;
+function writeHash(){clearTimeout(hashTimer);hashTimer=setTimeout(()=>{if(S.trace)history.replaceState(null,'','#ep='+encodeURIComponent(S.trace.episode_id)+'&k='+S.k)},250)}
+async function openEpisode(id,k){
+  stop();
+  let t;try{t=await get('/api/trace/'+encodeURIComponent(id))}catch(e){$('ephead').innerHTML=`<span class="bad">${esc(e)}</span>`;return}
+  S.trace=t;S.N=t.steps.length;S.geo=null;S.base=null;S.mapImg=null;S.view=null;S.img=new Map();S.replay='loading';S._lb={};S._k1=S._k2=S._kh=null;S.replayNote='';
+  S.dec=t.decisions.filter(d=>d.step!==null&&d.step!==undefined);
+  S.decAt=new Map();S.dec.forEach(d=>{if(!S.decAt.has(d.step))S.decAt.set(d.step,[]);S.decAt.get(d.step).push(d)});
+  S.gov=new Array(S.N+1).fill(-1);let j=-1;for(let k2=0;k2<=S.N;k2++){while(j+1<S.dec.length&&S.dec[j+1].step<=k2)j++;S.gov[k2]=j}
+  S.walkOf=new Array(S.N+1).fill(-1);(t.walks||[]).forEach((w,i)=>{if(w.start===null||w.end===null)return;for(let k2=w.start;k2<w.end&&k2<=S.N;k2++)S.walkOf[k2]=i});
+  document.querySelectorAll('.ep').forEach(li=>li.classList.toggle('on',li.dataset.id===id));
+  const li=document.querySelector(`.ep[data-id="${CSS.escape(id)}"]`);if(li)scrollWithin($('eplist'),li);
+  renderHead();
+  $('slider').max=S.N;
+  S.pos=localFrame();
+  buildTimeline();
+  setStep(k!==undefined&&k>=0&&k<=S.N?k:(S.dec[0]?S.dec[0].step:0));
+  fitMap();drawMap();
+  pollReplay(id);
+}
+function renderHead(){
+  const t=S.trace,o=t.outcome||{},tc=t.terminal_contract;
+  const res=o.success===1?'<span class="chip ok">Success</span>':o.success===0?'<span class="chip bad">Failure</span>':'<span class="chip">Incomplete</span>';
+  const r=t.route||{};
+  $('ephead').innerHTML=`<div class="l1"><h1>Episode ${esc(t.episode_id)}</h1>${res}
+    <span class="chip">NE ${fmt(o.ne,2)} m</span><span class="chip">SPL ${fmt(o.spl,3)}</span><span class="chip">OSR ${o.oracle_success===1?'yes':'no'}</span><span class="chip">${o.steps} steps · ${fmt(o.path_length,1)} m</span>
+    <span class="chip s2">S2 calls ${o.s2_calls} · ${fmt(o.s2_latency_seconds,0)} s total</span><span class="chip s1">S1 calls ${o.s1_calls}</span>
+    ${r.places!==undefined?`<span class="chip hn">Route memory: ${pl(r.places,'place')} · ${pl(r.anchors??0,'anchor')} · ${pl(r.abandoned??0,'abandoned branch','abandoned branches')} · ${pl((r.backtracks||[]).length,'backtrack')} · ${pl((r.interrupts||[]).length,'interrupt')}</span>`:''}
+    ${o.budget_stop?`<span class="chip bad">${o.budget_stop.reason==='stalled'?'Stopped by stall breaker':'Stopped at 500-step limit'}</span>`:''}<span class="chip muted mono">${esc(t.attempt_id)}</span></div>
+    <div class="ins-en">${esc(t.instruction)}</div>${t.instruction_zh?`<div class="ins-zh">${esc(t.instruction_zh)}</div>`:''}
+    ${tc?`<div class="contract">S2 terminal contract: <b>${esc(tc.final_instruction_clause)}</b> · anchors ${esc((tc.terminal_anchors||[]).join(', '))} · relation ${esc(tc.spatial_relation)}${tc.completion_predicate?' · completion: '+esc(tc.completion_predicate):''}</div>`:''}`;
+}
+async function pollReplay(id){
+  let r;try{r=await get('/api/replay/'+encodeURIComponent(id))}catch(e){r={status:'failed',error:String(e)}}
+  if(!S.trace||S.trace.episode_id!==id)return;
+  S.replay=r.status;
+  if(r.status==='ready'){
+    S.geo=r.geometry;S.base=r.base;S.pos=worldFrame();
+    const img=new Image();img.onload=()=>{if(S.trace&&S.trace.episode_id===id){S.mapImg=img;drawMap()}};img.src=S.base+'map.png';
+    S.view=null;fitMap();buildTimeline();S._k1=S._k2=S._kh=null;setStep(S.k);preload(S.k);
+  }else if(r.status==='queued'||r.status==='running'){S.replayNote=r.status==='running'?'Habitat replay running…':'Queued for Habitat replay… (queue '+(r.queue??'?')+')';renderCam();setTimeout(()=>pollReplay(id),1500)}
+  else{S.replayNote=r.status==='disabled'?'Habitat replay off: showing frames logged at S2 decisions':'Habitat replay failed: showing logged frames'+(r.error?' ('+r.error.slice(0,120)+')':'');renderCam()}
+}
+
+/* ---------- geometry ---------- */
+function localFrame(){ // start-local poses (x forward, z left) -> screen units (forward up), 0.05 m per unit
+  const t=S.trace,pts=[[0,0]],hd=[[0,-1]];
+  t.steps.forEach(s=>{const[x,z,y]=s.pose;const prev=pts[pts.length-1];pts.push(x===null?prev:[-z/0.05,-x/0.05]);hd.push(y===null?hd[hd.length-1]:[-Math.sin(y),-Math.cos(y)])});
+  return{pts,hd,ref:[],goal:null,r:60,world:false,startHd:[0,-1],dist:null};
+}
+function worldFrame(){const g=S.geo;return{pts:g.path,hd:g.heading,ref:g.reference_path||[],goal:g.goal,r:g.success_radius_px,world:true,startHd:g.start_heading,dist:g.geodesic_to_goal,size:g.map_size}}
+function readingDir(yaw){const F=S.pos;if(F.world){const[dx,dz]=F.startHd;return[dx*Math.cos(yaw)+dz*Math.sin(yaw),-dx*Math.sin(yaw)+dz*Math.cos(yaw)]}return[-Math.sin(yaw),-Math.cos(yaw)]}
+function distAt(k){if(S.pos&&S.pos.dist&&S.pos.dist[k]!==null&&S.pos.dist[k]!==undefined)return S.pos.dist[k];return null}
+
+/* ---------- step ---------- */
+function setStep(k){
+  if(!S.trace)return;
+  S.k=Math.max(0,Math.min(S.N,k|0));
+  $('slider').value=S.k;$('pos').textContent=`${S.k} / ${S.N}`;
+  renderCam();drawMap();moveCursor();
+  const row=rowAt(S.k),gi=S.gov[S.k],t=S.trace;
+  const k2=S.trace.episode_id+'|'+gi+'|'+(gi>=0&&S.dec[gi].step===S.k);
+  if(k2!==S._k2){S._k2=k2;renderS2()}
+  const call=row&&(row.kind==='s1'||row.kind==='s1_approach')?row.s1_call:null;
+  const k1=S.trace.episode_id+'|'+(row?row.kind:'end')+'|'+call+'|'+(call===null?(t.walks||[]).filter(w=>w.end!==null&&w.end<=S.k).length:'');
+  if(k1!==S._k1){S._k1=k1;renderS1()}else updateS1();
+  const past=(t.harness||[]).filter(h=>h.step!==null&&h.step<=S.k).length,act=(t.harness||[]).map((h,i)=>h.end!==null&&h.step<=S.k&&S.k<h.end||(h.end===null&&h.step===S.k)?i:'').join(',');
+  const kh=S.trace.episode_id+'|'+gi+'|'+past+'|'+act+'|'+(row?row.kind:'end');
+  if(kh!==S._kh){S._kh=kh;renderHN()}
+  writeHash();
+}
+function updateS1(){const el=$('cardS1'),row=rowAt(S.k);if(!row||row.s1_call===null)return;const c=S.trace.s1_calls[row.s1_call];if(!c)return;const posn=S.k-c.step;
+  el.querySelectorAll('.tokens .tok').forEach((x,i)=>{x.classList.toggle('cur',i===posn);x.classList.toggle('done',i<posn)})}
+function rowAt(k){return k<S.N?S.trace.steps[k]:null}   // the action taken from frame k (k -> k+1)
+function frameUrl(k){return S.base?S.base+'frames/'+pad4(k)+'.jpg':null}
+function preload(k){if(!S.base)return;for(let i=k;i<Math.min(S.N+1,k+12);i++){if(!S.img.has(i)){const im=new Image();im.src=frameUrl(i);S.img.set(i,im)}}}
+function renderCam(){
+  if(!S.trace)return;
+  const k=S.k,row=rowAt(k),gi=S.gov[k],d=gi>=0?S.dec[gi]:null,t=S.trace;
+  let src=frameUrl(k),note='';
+  if(!src){const im=d&&d.images.find(x=>x.view_id==='current');src=im?t.files_base+im.asset:'';note=(S.replayNote||'Loading…')+(d?`\nShowing the frame logged at S2 decision #${d.number} (step ${d.step})`:'')}
+  const img=$('camImg');if(src&&img.getAttribute('src')!==src)img.setAttribute('src',src);if(!src)img.removeAttribute('src');
+  $('camNote').hidden=!note;$('camNote').textContent=note;$('camNote').style.whiteSpace='pre-line';
+  const own=$('camOwner');
+  if(row){const K=KIND[row.kind]||KIND.other;own.hidden=false;own.className='badge '+K.who;
+    let extra='';
+    if(row.kind==='s1'||row.kind==='s1_approach'){const c=t.s1_calls[row.s1_call];if(c){const same=t.s1_calls.filter(x=>x.decision_id===c.decision_id);extra=` · call ${same.indexOf(c)+1}/${same.length} · action ${k-c.step+1}/${c.actions.length}`}}
+    if(row.kind==='backtrack'||row.kind==='survey'||row.kind==='climb'){const dd=S.dec[S.gov[k]];if(dd&&row.kind==='backtrack')extra=' → '+(dd.action.arguments.target||'')}
+    own.textContent=K.label+extra}
+  else{own.hidden=false;own.className='badge end';own.textContent='Episode ended'+(t.outcome.success===1?' · success':t.outcome.success===0?' · failure':'')}
+  const at=S.decAt.get(k);
+  if(at){$('camS2').hidden=false;$('camS2').textContent='S2 decides at this frame: '+at.map(x=>`#${x.number} ${x.action.name}`).join(' → ')}else $('camS2').hidden=true;
+  $('camStep').textContent=`step ${k} / ${S.N}`;
+  $('camAct').textContent=row?`Next action: ${row.action} (${ACT_TXT[row.action]||''})${row.collided?' · collision':''}`:'';
+  const dist=distAt(k);$('camDist').textContent=dist!==null?`Geodesic distance to goal (hidden from the agent): ${dist.toFixed(2)} m`:'';
+}
+
+/* ---------- map ---------- */
+function fitMap(){
+  const F=S.pos;if(!F)return;const c=$('map'),W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;
+  const P=F.pts.concat(F.ref);if(F.goal){P.push([F.goal[0]-F.r*0.6,F.goal[1]-F.r*0.6],[F.goal[0]+F.r*0.6,F.goal[1]+F.r*0.6])}
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;P.forEach(([x,y])=>{x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)});
+  const m=46,bw=Math.max(x1-x0,40),bh=Math.max(y1-y0,40),s=Math.min((W-2*m)/bw,(H-2*m-26)/bh);
+  S.view={s,ox:W/2-(x0+x1)/2*s,oy:(H-26)/2-(y0+y1)/2*s};
+}
+function sizeCanvas(){const c=$('map'),box=$('mapbox'),dpr=window.devicePixelRatio||1;const W=box.clientWidth,H=$('cam').clientHeight||box.clientWidth*0.75;box.style.height=H+'px';c.style.height=H+'px';c.width=W*dpr;c.height=H*dpr}
+function drawMap(){
+  const c=$('map');if(!c.width)sizeCanvas();const ctx=c.getContext('2d'),dpr=window.devicePixelRatio||1,W=c.width/dpr,H=c.height/dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=css('--map-void');ctx.fillRect(0,0,W,H);
+  if(!S.trace||!S.pos)return;if(!S.view)fitMap();if(!S.view)return;
+  const F=S.pos,{s,ox,oy}=S.view,X=p=>ox+p[0]*s,Y=p=>oy+p[1]*s,k=S.k,steps=S.trace.steps;
+  if(S.mapImg&&F.world){ctx.imageSmoothingEnabled=false;
+    const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
+    if(dark){ctx.globalAlpha=.28}ctx.drawImage(S.mapImg,ox,oy,S.mapImg.width*s,S.mapImg.height*s);ctx.globalAlpha=1}
+  if(!F.world){ctx.fillStyle=css('--muted');ctx.font='12px system-ui';ctx.fillText('No Habitat replay: drawn from logged poses (start heading up), without walls or goal',10,20)}
+  // reference path + goal
+  if(F.ref.length){ctx.save();ctx.strokeStyle=css('--gt');ctx.lineWidth=3;ctx.globalAlpha=.75;ctx.setLineDash([7,5]);ctx.beginPath();F.ref.forEach((p,i)=>i?ctx.lineTo(X(p),Y(p)):ctx.moveTo(X(p),Y(p)));ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=css('--gt');F.ref.forEach(p=>{ctx.beginPath();ctx.arc(X(p),Y(p),2.5,0,7);ctx.fill()});ctx.restore()}
+  if(F.goal){const g=F.goal;ctx.save();ctx.strokeStyle=css('--goal');ctx.fillStyle=css('--goal');ctx.globalAlpha=.08;ctx.beginPath();ctx.arc(X(g),Y(g),F.r*s,0,7);ctx.fill();ctx.globalAlpha=.9;ctx.setLineDash([5,4]);ctx.lineWidth=1.5;ctx.stroke();ctx.setLineDash([]);star(ctx,X(g),Y(g),8,css('--goal'));ctx.restore()}
+  // opening readings from the start
+  const p0=F.pts[0],openings=S.trace.opening_readings||[];
+  const switched=new Set((S.trace.harness||[]).filter(h=>h.type==='opening_switch'&&h.step!==null&&h.step<=k).map(h=>(h.payload||{}).reading));
+  openings.forEach((o,i)=>{if(o.yaw===null||o.yaw===undefined)return;const[dx,dz]=readingDir(o.yaw),L=Math.max(46,1.8/0.05*s);
+    const ex=X(p0)+dx*L,ey=Y(p0)+dz*L;ctx.save();ctx.strokeStyle=css('--s2');ctx.fillStyle=css('--s2');ctx.lineWidth=i===0||switched.has(o.id)?2.5:1.5;ctx.globalAlpha=.9;if(i>0&&!switched.has(o.id))ctx.setLineDash([4,3]);
+    ctx.beginPath();ctx.moveTo(X(p0),Y(p0));ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);arrowHead(ctx,ex,ey,dx,dz,7);
+    ctx.font='bold 11px system-ui';ctx.fillText(o.id,ex+dx*6+3,ey+dz*6+4);ctx.restore()});
+  // trajectory, coloured by who produced each step
+  const colOf=kind=>kind==='backtrack'||kind==='climb'||kind==='frontier'||kind==='stall'?css('--hn-strong'):kind==='s1'||kind==='s1_approach'?css('--s1'):css('--hn');
+  const showF=$('showFuture').checked;
+  const runs=[];let cur=null;
+  for(let i=1;i<=S.N;i++){const st=steps[i-1],fut=i>k;if(fut&&!showF)break;const key=(fut?'f':'p')+st.kind;
+    if(!cur||cur.key!==key){cur={key,kind:st.kind,fut,pts:[F.pts[i-1]]};runs.push(cur)}cur.pts.push(F.pts[i])}
+  runs.forEach(r=>{ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+    if(r.fut){ctx.strokeStyle=css('--muted');ctx.globalAlpha=.35;ctx.lineWidth=2;ctx.setLineDash([2,4])}else{ctx.strokeStyle=colOf(r.kind);ctx.lineWidth=r.kind==='backtrack'?4:3.2;if(r.kind==='s1_approach')ctx.setLineDash([6,3])}
+    ctx.beginPath();r.pts.forEach((p,i)=>i?ctx.lineTo(X(p),Y(p)):ctx.moveTo(X(p),Y(p)));ctx.stroke();ctx.restore()});
+  // harness point events
+  (S.trace.harness||[]).forEach(h=>{if(!(h.type==='route_interrupt'||h.type==='opening_doubt')||h.step===null||h.step>S.N)return;const p=F.pts[h.step];if(!p)return;
+    ctx.save();ctx.globalAlpha=h.step<=k?1:.35;ctx.fillStyle=css('--hn-strong');ctx.strokeStyle='#fff';ctx.lineWidth=1.5;const x=X(p)+9,y=Y(p)-9;
+    ctx.beginPath();if(h.type==='opening_doubt'){ctx.moveTo(x,y-7);ctx.lineTo(x+7,y+5);ctx.lineTo(x-7,y+5);ctx.closePath()}else ctx.rect(x-6,y-6,12,12);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText('!',x,y+(h.type==='opening_doubt'?4:4));ctx.restore()});
+  // S2 decisions grouped by step
+  [...S.decAt.entries()].forEach(([st,ds])=>{const p=F.pts[Math.min(st,S.N)];if(!p)return;const past=st<=k,curr=S.gov[k]>=0&&ds.includes(S.dec[S.gov[k]]);
+    ctx.save();ctx.globalAlpha=past?1:.35;ctx.fillStyle=curr?css('--s2'):css('--panel');ctx.strokeStyle=css('--s2');ctx.lineWidth=2;
+    const label=ds.map(d=>d.number).join(','),w=Math.max(16,ctx.measureText(label).width+10);
+    ctx.beginPath();ctx.roundRect?ctx.roundRect(X(p)-w/2,Y(p)-8,w,16,8):ctx.rect(X(p)-w/2,Y(p)-8,w,16);ctx.fill();ctx.stroke();
+    ctx.fillStyle=curr?'#fff':css('--s2-ink');ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,X(p),Y(p)+.5);
+    const place=ds[0].place;if(place&&past){ctx.fillStyle=css('--muted');ctx.font='10px system-ui';ctx.textAlign='left';ctx.fillText(place,X(p)+w/2+3,Y(p)+.5)}ctx.restore()});
+  // start + agent
+  ctx.save();ctx.fillStyle=css('--ink');ctx.beginPath();ctx.arc(X(p0),Y(p0),4,0,7);ctx.fill();ctx.font='11px system-ui';ctx.fillText('Start',X(p0)+7,Y(p0)+14);ctx.restore();
+  const pa=F.pts[k],hd=F.hd[k]||[0,-1];if(pa){const x=X(pa),y=Y(pa);ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(hd[1],hd[0]));
+    ctx.fillStyle=css('--ink');ctx.strokeStyle=css('--panel');ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-7,7);ctx.lineTo(-3,0);ctx.lineTo(-7,-7);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore()}
+}
+function arrowHead(ctx,x,y,dx,dy,s){const a=Math.atan2(dy,dx);ctx.beginPath();ctx.moveTo(x+Math.cos(a)*s,y+Math.sin(a)*s);ctx.lineTo(x+Math.cos(a+2.5)*s,y+Math.sin(a+2.5)*s);ctx.lineTo(x+Math.cos(a-2.5)*s,y+Math.sin(a-2.5)*s);ctx.closePath();ctx.fill()}
+function star(ctx,x,y,r,col){ctx.save();ctx.fillStyle=col;ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}ctx.closePath();ctx.stroke();ctx.fill();ctx.restore()}
+(function mapInteraction(){const c=$('map');let drag=null;
+  c.addEventListener('wheel',e=>{if(!S.view)return;e.preventDefault();const r=c.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,f=Math.exp(-e.deltaY*0.0015);
+    S.view.ox=mx-(mx-S.view.ox)*f;S.view.oy=my-(my-S.view.oy)*f;S.view.s*=f;drawMap()},{passive:false});
+  c.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY};c.style.cursor='grabbing'});
+  window.addEventListener('mousemove',e=>{if(!drag||!S.view)return;S.view.ox+=e.clientX-drag.x;S.view.oy+=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};drawMap()});
+  window.addEventListener('mouseup',()=>{drag=null;c.style.cursor='grab'});
+  c.addEventListener('dblclick',()=>{fitMap();drawMap()});
+  $('fit').onclick=()=>{fitMap();drawMap()};$('showFuture').onchange=drawMap;
+})();
+
+/* ---------- timeline ---------- */
+const TL={padL:132,padR:14,lanes:[{id:'s2',label:'S2 · decisions',y:8,h:26},{id:'hn',label:'Harness · tools',y:40,h:26},{id:'s1',label:'S1 · action chunks',y:72,h:26},{id:'d',label:'To goal (m)',y:104,h:40}],axisY:150};
+function buildTimeline(){
+  const svg=$('tl');if(!S.trace){svg.innerHTML='';return}
+  const W=svg.clientWidth||900,N=Math.max(S.N,1),x=k=>TL.padL+k/N*(W-TL.padL-TL.padR),t=S.trace,o=[];
+  const c={s2:css('--s2'),s2s:css('--s2-soft'),s1:css('--s1'),s1a:css('--s1-alt'),hn:css('--hn'),hns:css('--hn-soft'),hnst:css('--hn-strong'),line:css('--line'),muted:css('--muted'),ink:css('--ink'),panel:css('--panel'),goal:css('--goal'),gt:css('--gt'),s1bg:css('--s1-bg'),hnbg:css('--hn-bg'),s2bg:css('--s2-bg')};
+  const L=Object.fromEntries(TL.lanes.map(l=>[l.id,l]));
+  TL.lanes.forEach(l=>{o.push(`<rect x="${TL.padL}" y="${l.y}" width="${W-TL.padL-TL.padR}" height="${l.h}" fill="${l.id==='s2'?c.s2bg:l.id==='s1'?c.s1bg:l.id==='hn'?c.hnbg:'transparent'}" opacity=".55" rx="3"/>`);
+    o.push(`<text class="lane-label" x="6" y="${l.y+l.h/2+4}" style="fill:${l.id==='s2'?c.s2:l.id==='s1'?c.s1:l.id==='hn'?c.hn:c.muted}">${esc(l.label)}</text>`)});
+  // harness spans
+  const hy=L.hn.y,hh=L.hn.h;
+  (t.harness||[]).forEach((h,i)=>{if(HN_LANE_SKIP[h.type]||h.step===null)return;const[ti,tx]=hnText(h);const tip=esc(`step ${h.step}${h.end?'–'+h.end:''} · ${ti}\n${tx}`);
+    if(HN_SPAN[h.type]&&h.end!==null){const x0=x(h.step),x1=Math.max(x(h.end),x0+2);
+      if(h.type==='opening_switch')o.push(`<rect data-k="${h.step}" data-tip="${tip}" x="${x0}" y="${hy+1}" width="${x1-x0}" height="${hh-2}" fill="none" stroke="${c.hnst}" stroke-width="2" rx="2"/><text x="${x0+3}" y="${hy+hh-5}" style="fill:${c.hnst};font-weight:700;font-size:10px">${esc((h.payload||{}).reading||'')}</text>`);
+      else o.push(`<rect data-k="${h.step}" data-tip="${tip}" x="${x0}" y="${hy+4}" width="${x1-x0}" height="${hh-8}" fill="${h.type==='backtrack'||h.type==='stair_climb'||h.type==='frontier_move'||h.type==='stall_break'?c.hnst:c.hns}" rx="2"/>`)}
+    else{const xx=x(h.step),cy=hy+hh/2;let shape='';
+      if(h.type==='opening_doubt')shape=`<path d="M${xx} ${cy-8}L${xx+7} ${cy+6}L${xx-7} ${cy+6}Z" fill="${c.hnst}" stroke="${c.panel}"/>`;
+      else if(h.type==='route_interrupt')shape=`<rect x="${xx-6}" y="${cy-6}" width="12" height="12" fill="${c.hnst}" stroke="${c.panel}"/>`;
+      else if(h.type==='budget_stop'||h.type==='execution_failure'||h.type==='s2_retry')shape=`<path d="M${xx-5} ${cy-5}L${xx+5} ${cy+5}M${xx+5} ${cy-5}L${xx-5} ${cy+5}" stroke="${c.goal}" stroke-width="2.5"/>`;
+      else if(h.type==='survey_cache_hit')shape=`<circle cx="${xx}" cy="${cy}" r="5" fill="${c.panel}" stroke="${c.hn}" stroke-width="2"/>`;
+      else shape=`<circle cx="${xx}" cy="${cy}" r="3.5" fill="${c.hn}"/>`;
+      o.push(`<g data-k="${h.step}" data-tip="${tip}">${shape}<rect x="${xx-8}" y="${hy}" width="16" height="${hh}" fill="transparent"/></g>`)}});
+  // S1 calls
+  const sy=L.s1.y,sh=L.s1.h;
+  t.s1_calls.forEach((cl,i)=>{const x0=x(cl.step),x1=Math.max(x(cl.step+Math.max(cl.executed,1)),x0+1.5);
+    o.push(`<rect data-k="${cl.step}" data-tip="${esc(`S1 call #${i+1} · step ${cl.step}\nOutput: ${cl.reply}\nSub-instruction: ${cl.text}`)}" x="${x0}" y="${sy+4}" width="${x1-x0}" height="${sh-8}" fill="${i%2?c.s1a:c.s1}" ${cl.approach?'opacity=".6"':''} rx="1.5"/>`)});
+  (t.walks||[]).forEach(w=>{if(w.end===null||w.reason==='done')return;const xx=x(w.end);o.push(`<g data-k="${w.end}" data-tip="${esc(`S1 sub-task ended · ${REASON_TXT[w.reason]||w.reason}`)}"><path d="M${xx} ${sy+1}V${sy+sh-1}" stroke="${c.hnst}" stroke-width="2"/><text x="${xx+2}" y="${sy+10}" style="fill:${c.hnst};font-size:9.5px;font-weight:700">${esc(w.reason)}</text></g>`)});
+  // S2 decisions
+  const dy=L.s2.y,dh=L.s2.h;let lastX=-99;
+  S.dec.forEach(d=>{const xx=x(d.step),cy=dy+dh/2,short=S2_SHORT[d.action.name]||d.action.name.slice(0,3);
+    const tip=esc(`S2 decision #${d.number} · step ${d.step} · ${d.action.name}${d.latency_seconds?` · ${d.latency_seconds.toFixed(1)} s`:''}\n${d.reason}`);
+    const room=xx-lastX>36;lastX=room?xx:lastX;
+    o.push(`<g data-k="${d.step}" data-tip="${tip}"><path d="M${xx} ${cy-7}L${xx+6} ${cy}L${xx} ${cy+7}L${xx-6} ${cy}Z" fill="${c.s2}" stroke="${c.panel}"/>${room?`<text x="${xx+7}" y="${cy+4}" style="fill:${c.s2};font-size:9.5px;font-weight:700">${short}</text>`:''}<rect x="${xx-7}" y="${dy}" width="14" height="${dh}" fill="transparent"/></g>`)});
+  // distance lane
+  const ly=L.d.y,lh=L.d.h,F=S.pos;let dist=F&&F.dist?F.dist:null;let maxD=3;
+  const decD=S.dec.filter(d=>d.eval_distance_to_goal!==null).map(d=>[d.step,d.eval_distance_to_goal]);
+  if(dist)dist.forEach(v=>{if(v!==null)maxD=Math.max(maxD,v)});decD.forEach(([,v])=>maxD=Math.max(maxD,v));maxD=Math.ceil(maxD);
+  const yv=v=>ly+lh-(v/maxD)*lh;
+  o.push(`<line x1="${TL.padL}" x2="${W-TL.padR}" y1="${yv(3)}" y2="${yv(3)}" stroke="${c.goal}" stroke-dasharray="4 3" opacity=".7"/><text x="${W-TL.padR-2}" y="${yv(3)-2}" text-anchor="end" style="fill:${c.goal};font-size:9.5px">3 m</text>`);
+  o.push(`<text x="${TL.padL-4}" y="${ly+8}" text-anchor="end" style="font-size:9.5px">${maxD}</text><text x="${TL.padL-4}" y="${ly+lh}" text-anchor="end" style="font-size:9.5px">0</text>`);
+  if(dist){let d='';dist.forEach((v,i)=>{if(v===null)return;d+=(d?'L':'M')+x(i).toFixed(1)+' '+yv(v).toFixed(1)});o.push(`<path d="${d}" fill="none" stroke="${c.ink}" stroke-width="1.5"/>`)}
+  decD.forEach(([st,v])=>o.push(`<circle cx="${x(st)}" cy="${yv(v)}" r="2.8" fill="${c.s2}"/>`));
+  // axis
+  const ay=TL.axisY,stepTick=N>300?100:N>120?50:N>50?20:10;
+  for(let k=0;k<=N;k+=stepTick)o.push(`<line x1="${x(k)}" x2="${x(k)}" y1="${ay-4}" y2="${ay}" stroke="${c.muted}"/><text x="${x(k)}" y="${ay+12}" text-anchor="middle">${k}</text>`);
+  o.push(`<text x="6" y="${ay+12}">environment step →</text>`);
+  o.push(`<line id="tlCursor" x1="0" x2="0" y1="2" y2="${ay}" stroke="${c.ink}" stroke-width="1.5"/><rect id="tlHover" x="0" y="2" width="1" height="${ay-2}" fill="${c.muted}" opacity="0"/>`);
+  svg.innerHTML=o.join('');S.tl={x,W,N};moveCursor();
+}
+function moveCursor(){const cur=$('tlCursor');if(!cur||!S.tl)return;const xx=S.tl.x(S.k);cur.setAttribute('x1',xx);cur.setAttribute('x2',xx)}
+(function tlInteraction(){const svg=$('tl'),tip=$('tip');let down=false;
+  const kOf=e=>{const r=svg.getBoundingClientRect(),W=S.tl?S.tl.W:r.width;return Math.round((e.clientX-r.left-TL.padL)/(W-TL.padL-TL.padR)*S.N)};
+  svg.addEventListener('mousedown',e=>{if(!S.trace)return;down=true;stop();const g=e.target.closest('[data-k]');setStep(g?+g.dataset.k:kOf(e))});
+  window.addEventListener('mouseup',()=>down=false);
+  svg.addEventListener('mousemove',e=>{if(!S.trace)return;if(down){setStep(kOf(e));return}const g=e.target.closest('[data-tip]');
+    if(g){tip.style.display='block';tip.style.whiteSpace='pre-line';tip.textContent=g.dataset.tip;tip.style.left=Math.min(e.clientX+12,innerWidth-390)+'px';tip.style.top=(e.clientY+14)+'px'}
+    else{const k=kOf(e);if(k>=0&&k<=S.N){const r=rowAt(k);tip.style.display='block';tip.textContent=`step ${k}`+(r?` · ${(KIND[r.kind]||KIND.other).label} · ${r.action}`:'');tip.style.left=(e.clientX+12)+'px';tip.style.top=(e.clientY+14)+'px'}else tip.style.display='none'}});
+  svg.addEventListener('mouseleave',()=>tip.style.display='none');
+})();
+
+/* ---------- cards ---------- */
+function marker(x,y,cls,label,w=640,h=480){if(x===null||x===undefined||y===null||y===undefined)return'';return`<span class="mk ${cls||''}" style="left:${(x/w*100).toFixed(2)}%;top:${(y/h*100).toFixed(2)}%">${label?`<b>${esc(label)}</b>`:''}</span>`}
+function thumb(src,cap,marks,cls,lbCap){const id='t'+Math.random().toString(36).slice(2);S._lb=S._lb||{};S._lb[id]={src,marks,cap:lbCap||cap};return`<div class="thumb ${cls||''}" data-lb="${id}"><img src="${esc(src)}" loading="lazy" alt="${esc(cap)}">${marks||''}<span class="cap">${esc(cap)}</span></div>`}
+function bindThumbs(root){root.querySelectorAll('[data-lb]').forEach(el=>el.onclick=()=>{const d=S._lb[el.dataset.lb];if(!d)return;const src=(el.querySelector('img')||{}).getAttribute?el.querySelector('img').getAttribute('src'):d.src;$('lbInner').innerHTML=`<div style="position:relative;display:inline-block"><img src="${esc(src)}">${d.marks||''}</div><div class="lbcap">${esc(d.cap)}</div>`;$('lb').style.display='flex'})}
+$('lb').onclick=()=>$('lb').style.display='none';
+function seekBtn(k,label){return`<button class="linkbtn" data-seek="${k}">${esc(label)}</button>`}
+function bindSeek(root){root.querySelectorAll('[data-seek]').forEach(b=>b.onclick=e=>{e.stopPropagation();stop();setStep(+b.dataset.seek)})}
+function argLine(d){const a=d.action.arguments||{},n=d.action.name;
+  if(n==='ADVANCE')return`<div><div class="k">Sub-instruction sent to S1</div><div class="quote">${esc(a.instruction)}</div></div><div class="grid2"><div><div class="k">Landmark</div>${esc(a.landmark||'—')}</div><div><div class="k">Target view / pixel</div><span class="mono">${esc(a.view_id)} (${a.x}, ${a.y})</span></div></div>`;
+  if(n==='SURVEY')return`<div class="muted">Asks the harness for a 360° scan in place; the next decision sees all four directions.</div>`;
+  if(n==='BACKTRACK')return`<div class="grid2"><div><div class="k">Backtrack target (listed in the route card)</div><span class="mono">${esc(a.target)}</span></div><div><div class="k">Resolved by the harness as</div>${esc(a._target_kind||'—')}${a._opening?` · switches to reading <b>${esc(a._opening)}</b>`:''}</div></div>`;
+  if(n==='ARRIVE')return`<div class="muted">Declares arrival: S1 makes the final approach for the terminal clause${a.view_id?` (pixel <span class="mono">${esc(a.view_id)} (${a.x}, ${a.y})</span>)`:''}, then STOP. Only S2 can end the episode.</div>`;
+  if(n==='CLIMB')return`<div class="muted">Asks the harness to climb: turns to <span class="mono">${esc(a.view_id)} (${a.x}, ${a.y})</span> and walks straight up the stairs.</div>`;
+  return`<pre class="mono">${esc(JSON.stringify(a))}</pre>`}
+function renderS2(){
+  const el=$('cardS2'),k=S.k,gi=S.gov[k],t=S.trace;
+  if(gi<0){el.innerHTML=`<h2><span class="who">System 2 · cloud planner</span><span class="sub">${esc((S.run&&S.run.config.s2_model)||'')}</span></h2><div class="body"><div class="idle">S2 has not been called yet. The <b>harness</b> first scans 360° in place and passes the four directional views to the first S2 decision (step ${S.dec[0]?S.dec[0].step:'—'}).${S.dec[0]?' '+seekBtn(S.dec[0].step,'Jump to the first decision'):''}</div></div>`;bindSeek(el);return}
+  const d=S.dec[gi],a=d.action,now=d.step===k,args=a.arguments||{};
+  const sameStep=S.decAt.get(d.step)||[];
+  const prev=gi>0?S.dec[gi-1]:null,next=gi+1<S.dec.length?S.dec[gi+1]:null;
+  let imgs='';
+  const ro=d.number===1?(t.opening_readings||[]):[];
+  imgs=d.images.map(im=>{let marks='',sel=false;
+    if(args.view_id&&im.view_id===args.view_id){marks+=marker(args.x,args.y,'',a.name==='ADVANCE'?'goal':a.name);sel=true}
+    ro.forEach((r,i)=>{if(i>0&&r.view_id===im.view_id)marks+=marker(r.x,r.y,'alt',r.id)});
+    if(ro[0]&&ro[0].view_id===im.view_id&&sel)marks=marks.replace('<b>goal</b>','<b>O1 · goal</b>');
+    const wide=im.view_id==='memory';return thumb(t.files_base+im.asset,(im.view_id==='current'?'current view':im.view_id==='memory'?'memory panorama':im.view_id.replace(/^scan-0*/,'scan '))+(im.label&&im.view_id!=='memory'&&!/^current view/i.test(im.label)?' · '+im.label.replace(' from current heading',''):''),marks,(sel?'sel ':'')+(wide?'wide':''),`${im.view_id} · ${im.label}`)}).join('');
+  const readings=ro.length?`<div><div class="k">Opening readings (listed by S2; headings recorded by the harness)</div><div class="readings">${ro.map((r,i)=>`<div class="reading"><b>${r.id}</b><span>${esc(r.reading)} <span class="muted">→ expects ${esc(r.next)} · ${esc(r.view_id)}${i===0?' · followed now':''}</span></span></div>`).join('')}</div></div>`:'';
+  const tc=d.number===1&&d.terminal_contract?`<div><div class="k">Terminal contract</div><div class="muted">${esc(d.terminal_contract.final_instruction_clause)} · ${esc((d.terminal_contract.terminal_anchors||[]).join(', '))} · ${esc(d.terminal_contract.spatial_relation)}</div></div>`:'';
+  el.innerHTML=`<h2><span class="who">System 2 · cloud planner</span><span class="sub mono">${esc(d.model)}</span><span class="sub">Decision #${d.number}/${S.dec.length} · step ${d.step}${d.latency_seconds?` · ${d.latency_seconds.toFixed(1)} s`:''}${d.input_tokens?` · ${d.input_tokens}→${d.output_tokens} tok`:''}</span></h2>
+  <div class="body">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="act">${esc(a.name)}</span>${now?'<span class="chip s2">Deciding at this frame</span>':`<span class="chip">${pl(k-d.step,'step')} executed</span>`}
+      ${d.progress_stage?`<span class="chip">${esc(d.progress_stage)}</span>`:''}${d.current_step!==null&&d.current_step!==undefined?`<span class="chip">Instruction step ${esc(d.current_step)}</span>`:''}
+      ${d.eval_distance_to_goal!==null?`<span class="chip" title="Evaluation only; hidden from the agent">Eval distance ${fmt(d.eval_distance_to_goal,1)} m</span>`:''}
+      ${sameStep.length>1?`<span class="chip hn">${sameStep.length} decisions at the same spot</span>`:''}</div>
+    ${argLine(d)}
+    <div><div class="k">Reason</div>${esc(d.reason)}</div>
+    ${d.visual_evidence.length?`<div><div class="k">Visual evidence</div><ul class="ev">${d.visual_evidence.map(v=>`<li>${esc(v)}</li>`).join('')}</ul></div>`:''}
+    ${d.task_progress?`<div><div class="k">Task progress (as reported by S2)</div>${esc(d.task_progress)}</div>`:''}
+    ${tc}${readings}
+    <div><div class="k">Images S2 saw (purple frame = selected view, dot = target pixel)</div><div class="thumbs">${imgs||'<span class="muted">No images logged</span>'}</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${prev?seekBtn(prev.step,'◀ Decision #'+prev.number):''}${!now?seekBtn(d.step,'Back to this decision'):''}${next?seekBtn(next.step,'Decision #'+next.number+' ▶'):''}<button class="linkbtn" id="showPrompt">Full prompt / raw reply</button></div>
+  </div>`;
+  bindThumbs(el);bindSeek(el);$('showPrompt').onclick=()=>openPrompt(d);
+}
+function renderS1(){
+  const el=$('cardS1'),k=S.k,t=S.trace,row=rowAt(k),cfg=S.run?S.run.config:{};
+  const head=`<h2><span class="who">System 1 · local policy</span><span class="sub mono">${esc(cfg.s1_model||'')}</span><span class="sub">SFT sub-instruction policy · ≤4 primitives per call</span></h2>`;
+  if(!row||(row.kind!=='s1'&&row.kind!=='s1_approach')){
+    let why='';if(!row)why='The episode has ended.';
+    else if(row.kind==='bootstrap')why='The <b>harness</b> is running the initial scan; S1 waits for the first sub-instruction from S2.';
+    else if(row.kind==='survey')why='The <b>harness</b> is running the <b>SURVEY</b> requested by S2 (one turn in place). S1 is idle.';
+    else if(row.kind==='backtrack')why='The <b>harness</b> is running <b>BACKTRACK</b>: driving back to the target place along the recorded path (breadcrumbs). S1 is idle.';
+    else if(row.kind==='climb')why='The <b>harness</b> is running <b>CLIMB</b>: walking straight up the stairs. S1 is idle.';
+    else if(row.kind==='frontier')why='The <b>harness</b> is running the <b>FRONTIER</b> move requested by S2: turning to the most open view, then walking to the floor point at the image center. S1 is idle.';
+    else if(row.kind==='stall')why='<b>Harness</b> stall breaker: several decisions in a row produced no motion, so it forces a 90° left turn. S1 is idle.';
+    else if(row.kind==='stop')why='STOP: the episode ends when S2 declares arrival (ARRIVE) or the step limit is reached.';
+    const lastWalk=(t.walks||[]).filter(w=>w.end!==null&&w.end<=k).pop();
+    el.innerHTML=head+`<div class="body"><div class="idle">${why}</div>${lastWalk?walkBox(lastWalk,'Previous S1 sub-task'):''}</div>`;bindSeek(el);return}
+  const c=t.s1_calls[row.s1_call];if(!c){el.innerHTML=head+'<div class="body"><div class="idle">No S1 call record found for this step.</div></div>';return}
+  const posn=k-c.step,acts=c.actions;
+  const toks=acts.map((x,i)=>`<span class="tok${i===posn?' cur':i<posn?' done':''}${x==='DONE'||x==='LOST'?' term':''}">${esc(x)}</span>`).join('');
+  const sameDec=t.s1_calls.filter(x=>x.decision_id===c.decision_id);
+  const d=S.dec.find(x=>x.decision_id===c.decision_id);
+  const anchor=c.anchor||[];
+  const issue=c.issue_asset?thumb(t.files_base+c.issue_asset,`issued view ${c.issue_view}`,marker(anchor[0],anchor[1],'s1','anchor'),'s1sel',`View ${c.issue_view} that S2 pointed to when issuing the sub-instruction, anchor (${anchor[0]}, ${anchor[1]})`):'';
+  const subStart=d?d.step:c.step,hist=[];for(let f=Math.max(subStart,c.step-3);f<c.step;f++)hist.push(f);
+  const curFrame=frameUrl(c.step)?hist.map(f=>thumb(frameUrl(f),`history, step ${f}`,'','',`S1 history frame (step ${f})`)).join('')+thumb(frameUrl(c.step),`current at call, step ${c.step}`,'','',`S1 current frame at the call (step ${c.step})`):'';
+  const walk=S.walkOf[k]>=0?t.walks[S.walkOf[k]]:null;
+  el.innerHTML=head+`<div class="body">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="chip s1">${c.approach?'ARRIVE final approach':'Sub-task'} · call ${sameDec.indexOf(c)+1}/${sameDec.length}</span><span class="chip">issued at step ${c.step}</span>${d?`<span class="chip s2">for S2 decision #${d.number} ${esc(d.action.name)}</span>`:''}</div>
+    <div><div class="k">Input · sub-instruction (from S2)</div><div class="quote s1q">${esc(c.text)}</div></div>
+    <div><div class="k">Input · images (view S2 pointed to + anchor · up to 3 recent frames in this sub-task · current frame at the call)</div><div class="thumbs">${issue}${curFrame}</div></div>
+    <div><div class="k">Output · action chunk (highlighted = actions executed from this frame on)</div><div class="tokens">${toks}</div><div class="muted mono" style="font-size:11px;margin-top:3px">Raw reply: ${esc(c.reply)}</div></div>
+    ${walk?walkBox(walk,'This S1 sub-task'):''}
+    <div><div class="k">All S1 calls in this sub-task</div><div class="calls">${sameDec.map(x=>`<div class="callrow${x===c?' on':''}" data-seek="${x.step}"><span class="mono muted">step ${x.step}</span><span class="mono">${esc(x.reply)}</span></div>`).join('')}</div></div>
+  </div>`;
+  bindThumbs(el);el.querySelectorAll('.callrow').forEach(r=>r.onclick=()=>{stop();setStep(+r.dataset.seek)});bindSeek(el);
+}
+function walkBox(w,title){return`<div><div class="k">${esc(title)}: result (reported to S2 by the harness)</div><div class="${w.reason==='done'?'cur-hn quiet':'cur-hn'}">${esc(REASON_TXT[w.reason]||w.reason)} · travelled ${fmt(w.travelled_m,1)} m / ${pl(w.steps,'step')} / ${pl(w.s1_calls,'call')} · eval distance ${fmt(w.eval_distance_start,1)} → ${fmt(w.eval_distance_end,1)} m ${w.end!==null?seekBtn(w.end,'Jump to end'):''}</div></div>`}
+function routeCard(ctx){
+  if(!ctx)return'<span class="muted">No prompt logged.</span>';
+  const lines=ctx.split('\n');let inRoute=false;const out=[];
+  lines.forEach(l=>{let cls='dim';
+    if(l.startsWith('HARNESS FEEDBACK'))cls='fb';
+    else if(l.startsWith('ROUTE SO FAR')){cls='hd';inRoute=true}
+    else if(inRoute&&l.startsWith('- '))cls=/BACKTRACK|Back at the start|abandoned/.test(l)?'route bt':'route';
+    else if(l.startsWith('Opening readings')){cls='open';inRoute=false}
+    else if(l.startsWith('Abandoned branches')){cls='ab';inRoute=false}
+    else if(l.startsWith('Confirmed progress')){cls='route';inRoute=false}
+    else if(l.startsWith('YOU ARE AT')){cls='here';inRoute=false}
+    else if(l.startsWith('BACKTRACK {')){cls='bt';inRoute=false}
+    else if(l.startsWith('LAST SYSTEM 1 REPORT')){cls='s1r';inRoute=false}
+    else if(/^(INSTRUCTION:|TERMINAL CONTRACT|STOP POLICY|CLIMB \{|IMAGES:|MEMORY IMAGES|AVAILABLE ACTIONS)/.test(l)){cls='dim boiler';inRoute=false}
+    else if(l.startsWith('FIRST DECISION')||l.startsWith('STEPS:')){cls='dim';inRoute=false}
+    else if(/^[A-Z][A-Z ]+[:(]/.test(l))inRoute=false;
+    out.push(`<span class="l ${cls}">${esc(l)||'&nbsp;'}</span>`)});
+  return`<div class="rc${S.showBoiler?' all':''}">${out.join('')}</div><button class="linkbtn" style="margin-top:4px" onclick="S.showBoiler=!S.showBoiler;this.previousElementSibling.classList.toggle('all',S.showBoiler);this.textContent=S.showBoiler?'Hide fixed lines':'Show all lines (instruction, terminal contract, available actions, image list…)'">${S.showBoiler?'Hide fixed lines':'Show all lines (instruction, terminal contract, available actions, image list…)'}</button>`;
+}
+function currentHarness(k,row){
+  const t=S.trace;if(!row)return['quiet','Episode ended.'];
+  const act=(t.harness||[]).filter(h=>HN_SPAN[h.type]&&h.end!==null&&h.step<=k&&k<h.end);
+  if(act.length){const h=act[act.length-1],[ti,tx]=hnText(h);return['',`<b>${esc(ti)}</b><br>${esc(tx)}`]}
+  if(row.kind==='s1'||row.kind==='s1_approach')return['quiet',`<b>Monitoring S1</b>: records breadcrumbs and places from odometry (route memory) and interrupts S1 if it returns to an earlier place or enters an abandoned branch; step budget ${S.run&&S.run.config.harness.advance_max_steps||48}.`];
+  return['quiet',esc((KIND[row.kind]||KIND.other).label)];
+}
+function renderHN(){
+  const el=$('cardHN'),k=S.k,t=S.trace,row=rowAt(k),gi=S.gov[k],d=gi>=0?S.dec[gi]:null;
+  const[cl,curTxt]=currentHarness(k,row);
+  const ev=(t.harness||[]);
+  const rows=ev.map((h,i)=>{const[ti,tx]=hnText(h),fut=h.step!==null&&h.step>k,active=h.end!==null&&h.step<=k&&k<h.end||(h.end===null&&h.step===k);
+    return`<div class="hrow${fut?' future':''}${active?' active':''}${h.type==='execution_report'?' s1ev':''}" data-seek="${h.step??0}"><span class="stp">${h.step??'—'}${h.end!==null?'–'+h.end:''}</span><span><span class="t">${esc(ti)}</span> <span class="x">${esc(tx)}</span></span></div>`}).join('');
+  const r=t.route||{};
+  el.innerHTML=`<h2><span class="who">Harness · route memory and control</span><span class="sub">rule-based, no model calls</span></h2>
+  <div class="body">
+    <div><div class="k">What the harness is doing now</div><div class="cur-hn ${cl}">${curTxt}</div></div>
+    <div><div class="k">Harness → S2 route card${d?` (the harness-written part of the prompt for decision #${d.number}; highlighted = feedback / route memory / opening readings / abandoned branches / backtrack targets)`:''}</div>${d?routeCard(d.context):'<span class="muted">S2 has not been called yet.</span>'}</div>
+    <div><div class="k">Event log (click to jump; faded = not yet reached)</div><div class="hlog">${rows||'<span class="muted">No events</span>'}</div></div>
+    ${r.places!==undefined?`<div class="sumchips"><span class="chip hn">${pl(r.places,'place')}</span><span class="chip hn">${pl(r.anchors??0,'progress anchor')}</span><span class="chip hn">${pl(r.abandoned??0,'abandoned branch','abandoned branches')}</span><span class="chip hn">${pl(r.openings??0,'opening reading')}</span><span class="chip hn">${fmt(r.walked_m,1)} m walked</span></div>`:''}
+  </div>`;
+  el.querySelectorAll('.hrow').forEach(x=>x.onclick=()=>{stop();setStep(+x.dataset.seek)});
+  const a=el.querySelector('.hrow.active')||[...el.querySelectorAll('.hrow:not(.future)')].pop();if(a)scrollWithin(el.querySelector('.hlog'),a);
+}
+function scrollWithin(box,item){if(!box||!item)return;const top=item.offsetTop-box.offsetTop,bottom=top+item.offsetHeight;
+  if(top<box.scrollTop)box.scrollTop=top-4;else if(bottom>box.scrollTop+box.clientHeight)box.scrollTop=bottom-box.clientHeight+4}
+async function openPrompt(d){
+  $('mTitle').textContent=`S2 decision #${d.number} · ${d.decision_id} · full prompt and raw reply`;$('mBody').innerHTML='<span class="muted">Loading…</span>';$('modal').style.display='flex';
+  try{const r=await get(`/api/decision/${encodeURIComponent(d.decision_id)}?episode=${encodeURIComponent(S.trace.episode_id)}&attempt=${encodeURIComponent(S.trace.attempt_id)}`);
+    const p=String(r.prompt||''),i=p.lastIndexOf('\nINSTRUCTION:');
+    $('mBody').innerHTML=`<div class="k">Harness-written part (changes with each decision)</div>${routeCard(i>=0?p.slice(i+1):'')}
+      <details style="margin-top:10px"><summary>Fixed S2 rules (${i>=0?i:p.length} characters)</summary><pre>${esc(i>=0?p.slice(0,i):p)}</pre></details>
+      <div class="k" style="margin-top:10px">Raw reply</div><pre>${esc(r.raw_response||'')}</pre>
+      <div class="k">Call info</div><pre>${esc(JSON.stringify({model:(r.vlm_call||{}).response_model,latency_seconds:(r.vlm_call||{}).latency_seconds,usage:(r.vlm_call||{}).usage,attached_view_ids:(r.vlm_call||{}).attached_view_ids,attached_memory_assets:(r.vlm_call||{}).attached_memory_assets,prompt_variant:(r.vlm_call||{}).prompt_variant},null,2))}</pre>`}
+  catch(e){$('mBody').innerHTML=`<pre>${esc(e)}</pre>`}
+}
+$('mClose').onclick=()=>$('modal').style.display='none';
+$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').style.display='none'};
+
+/* ---------- playback ---------- */
+function play(){if(!S.trace)return;if(S.k>=S.N)setStep(0);S.playing=true;$('bPlay').textContent='❚❚ Pause';tick()}
+function stop(){S.playing=false;clearTimeout(S.timer);$('bPlay').textContent='▶ Play'}
+function tick(){if(!S.playing)return;const fps=+$('fps').value;
+  if(S.k>=S.N){stop();return}
+  setStep(S.k+1);preload(S.k);
+  const pause=$('pauseS2').checked&&S.decAt.has(S.k)?1200:0;
+  S.timer=setTimeout(tick,1000/fps+pause)}
+$('bPlay').onclick=()=>S.playing?stop():play();
+$('bPrev').onclick=()=>{stop();setStep(S.k-1)};$('bNext').onclick=()=>{stop();setStep(S.k+1)};
+$('bStart').onclick=()=>{stop();setStep(0)};$('bEnd').onclick=()=>{stop();setStep(S.N)};
+function prevDec(){const ds=S.dec.filter(d=>d.step<S.k);if(ds.length)setStep(ds[ds.length-1].step)}
+function nextDec(){const d=S.dec.find(d=>d.step>S.k);if(d)setStep(d.step)}
+$('bPrevD').onclick=()=>{stop();prevDec()};$('bNextD').onclick=()=>{stop();nextDec()};
+$('slider').oninput=e=>{stop();setStep(+e.target.value)};
+function stepEpisode(dir){if(!S.trace)return;const i=S.filtered.findIndex(e=>e.episode_id===S.trace.episode_id);const n=S.filtered[i+dir];if(n)openEpisode(n.episode_id)}
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input[type=text],input[type=range],input:not([type]),select,textarea'))return;
+  if(e.key==='Escape'){$('modal').style.display='none';$('lb').style.display='none';return}
+  if(e.key===' '){e.preventDefault();S.playing?stop():play()}
+  else if(e.key==='ArrowRight'){e.preventDefault();stop();setStep(S.k+(e.shiftKey?10:1))}
+  else if(e.key==='ArrowLeft'){e.preventDefault();stop();setStep(S.k-(e.shiftKey?10:1))}
+  else if(e.key===']'){stop();nextDec()}else if(e.key==='['){stop();prevDec()}
+  else if(e.key==='ArrowDown'){e.preventDefault();stepEpisode(1)}else if(e.key==='ArrowUp'){e.preventDefault();stepEpisode(-1)}
+  else if(e.key==='Home'){stop();setStep(0)}else if(e.key==='End'){stop();setStep(S.N)}});
+let rz=null;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{sizeCanvas();fitMap();drawMap();buildTimeline()},120)});
+window.addEventListener('hashchange',()=>{const h=parseHash();if(h.ep&&S.trace&&h.ep!==S.trace.episode_id)openEpisode(h.ep,h.k)});
+try{const th=localStorage.getItem('hv-theme');if(th)document.documentElement.dataset.theme=th}catch(e){}
+sizeCanvas();loadRun();
+</script>
+</body>
+</html>

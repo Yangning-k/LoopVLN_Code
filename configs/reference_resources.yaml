@@ -1,0 +1,13 @@
+runtime:
+  workers: 16
+  simulator_gpu_ids:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+system1:
+  base_url: http://127.0.0.1:{port}/v1

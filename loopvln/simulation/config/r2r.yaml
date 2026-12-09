@@ -1,0 +1,5 @@
+# LoopVLN experiment config for R2R-CE (Habitat baselines format).
+BASE_TASK_CONFIG_PATH: loopvln/simulation/extensions/config/r2r.yaml
+SIMULATOR_GPU_IDS: [0]
+NUM_ENVIRONMENTS: 1
+SENSORS: [RGB_SENSOR, DEPTH_SENSOR]

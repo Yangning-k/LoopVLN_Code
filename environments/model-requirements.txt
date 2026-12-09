@@ -1,0 +1,17 @@
+--extra-index-url https://download.pytorch.org/whl/cu124
+torch==2.5.1+cu124
+torchvision==0.20.1+cu124
+transformers==5.9.0
+peft==0.19.1
+numpy==2.2.6
+pillow==12.2.0
+opencv-python-headless==4.13.0.92
+fastapi==0.136.3
+uvicorn==0.48.0
+pydantic==2.13.4
+openai==2.38.0
+accelerate==1.13.0
+safetensors==0.8.0
+tokenizers==0.22.2
+huggingface-hub==1.17.0
+tqdm==4.67.3

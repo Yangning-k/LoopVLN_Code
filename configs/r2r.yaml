@@ -1,0 +1,51 @@
+# LoopVLN on R2R-CE val-unseen. Run from the repository root.
+dataset: r2r
+system2:
+  model: YOUR_S2_MODEL_ID  # Replace with the vision model ID of your API service.
+  api_key_env: OPENAI_API_KEY
+  base_url_env: OPENAI_BASE_URL
+  routine_effort: medium
+  routine_max_tokens: 16384
+  reasoning_effort: medium
+  reasoning_max_tokens: 16384
+  reasoning_timeout_seconds: 300
+  max_reasoning_calls: 12
+  reasoning_switch: effort
+  request_timeout_seconds: 120
+  transport_retries: 2
+  retry_backoff_seconds: 2.0
+  pixel_frame: pixels
+  prompt_cache_key: none
+system1:
+  model: Qwen/Qwen3.5-4B
+  base_url: http://127.0.0.1:8000/v1
+  api_key_env: LOOPVLN_S1_API_KEY
+  base_url_env: LOOPVLN_S1_BASE_URL
+harness:
+  max_decisions: 200
+  advance_max_steps: 48
+  climb: true
+  climb_max_steps: 16
+  backtrack_max_steps: 60
+  backtrack_max_m: 12.0
+  route_loop_min_walk_m: 4.0
+  route_max_interrupts: 3
+  opening_max_returns: 2
+  opening_min_steps_left: 150
+  opening_return_max_steps: 160
+  opening_stuck_decisions: 4
+  opening_walk_m: 20.0
+  survey_reuse_radius_m: 0.5
+environment:
+  name: habitat
+  base_config: loopvln/simulation/config/r2r.yaml
+  split: val_unseen
+  data_path: data/datasets/r2r/{split}/{split}.json.gz
+  max_episode_steps: 500
+runtime:
+  seed: 0
+  workers: 1
+  simulator_gpu_ids:
+  - 0
+logging:
+  output_root: outputs

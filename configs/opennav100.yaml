@@ -1,0 +1,4 @@
+# OpenNav-100 overlay: apply after configs/r2r.yaml.
+# Reads the OpenNav-100 episode file downloaded as described in docs/data.md.
+environment:
+  data_path: data/datasets/opennav100/{split}/{split}.json.gz

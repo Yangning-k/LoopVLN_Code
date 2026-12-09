@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "loopvln"
+version = "0.1.0"
+description = "LoopVLN: a dual-brain harness coupling System 2 reasoning and System 1 VLA execution loops for vision-and-language navigation"
+requires-python = ">=3.8"
+license = {file = "LICENSE"}
+readme = "README.md"
+dependencies = ["numpy>=1.23", "Pillow>=10", "PyYAML>=6"]
+
+[project.scripts]
+loopvln = "loopvln.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["loopvln*"]
+
+[tool.setuptools.package-data]
+loopvln = ["system2/prompt.txt", "web/*", "simulation/config/*.yaml", "simulation/extensions/config/*.yaml"]
